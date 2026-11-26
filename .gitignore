@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Temporary and OS files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.env
+.env.local
+.netlify/
+.vscode/
+
+# Keep dist/ tracked so Netlify can publish directly without errors
+!dist/

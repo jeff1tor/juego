@@ -1,0 +1,12 @@
+{
+  "name": "f1-aero-gp",
+  "version": "3.0.0",
+  "description": "Videojuego web 3D en tercera persona: Fórmula 1 y Aviación Comercial en 3 Circuitos Antigravedad",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node --experimental-vm-modules scripts/build-dist.mjs",
+    "check": "node --experimental-vm-modules scripts/verify-build.mjs"
+  }
+}

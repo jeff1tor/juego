@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="72%">
+      <stop offset="0%" stop-color="#132957"/>
+      <stop offset="55%" stop-color="#0a1632"/>
+      <stop offset="100%" stop-color="#050810"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="50%" stop-color="#33a8ff"/>
+      <stop offset="100%" stop-color="#f5c542"/>
+    </linearGradient>
+    <linearGradient id="f1red" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff2a1f"/>
+      <stop offset="100%" stop-color="#b80000"/>
+    </linearGradient>
+    <linearGradient id="jetgrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e8f3ff"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Midnight Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Glowing Antigravity Portal Ring -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#ring)" stroke-width="14" opacity="0.92"/>
+  <circle cx="256" cy="256" r="172" fill="none" stroke="#00f0ff" stroke-width="4" stroke-dasharray="18 14" opacity="0.5"/>
+
+  <!-- Soaring Commercial Airliner Silhouette (Upper Half) -->
+  <g transform="translate(256 186) rotate(-22)">
+    <!-- Contrails -->
+    <line x1="-128" y1="68" x2="-210" y2="120" stroke="#00f0ff" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+    <line x1="128" y1="68" x2="210" y2="120" stroke="#00f0ff" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+    <!-- Swept Wings + Winglets -->
+    <path d="M-12 8 L-134 62 L-138 48 L-12 -18 L12 -18 L138 48 L134 62 L12 8 Z" fill="url(#jetgrad)"/>
+    <!-- Twin Turbofans -->
+    <ellipse cx="-48" cy="18" rx="10" ry="20" fill="#dc0000"/>
+    <ellipse cx="48" cy="18" rx="10" ry="20" fill="#dc0000"/>
+    <!-- Fuselage -->
+    <path d="M0 -108 C14 -92 16 -52 15 48 L6 96 L-6 96 L-15 48 C-16 -52 -14 -92 0 -108 Z" fill="#ffffff"/>
+    <!-- Dark Cockpit Windshield -->
+    <path d="M-9 -76 Q0 -88 9 -76 L7 -68 Q0 -75 -7 -68 Z" fill="#071326"/>
+    <!-- Tailplane & Gold Accent -->
+    <path d="M-4 66 L-44 96 L-44 106 L0 88 L44 106 L44 96 L4 66 Z" fill="#f5c542"/>
+  </g>
+
+  <!-- Stylized Formula 1 Nose, Halo & Front Wing (Lower Half) -->
+  <g transform="translate(256 348)">
+    <!-- Wide Pirelli Tires -->
+    <rect x="-126" y="-26" width="38" height="62" rx="10" fill="#12151c" stroke="#f5c542" stroke-width="4"/>
+    <rect x="88" y="-26" width="38" height="62" rx="10" fill="#12151c" stroke="#f5c542" stroke-width="4"/>
+    <!-- Multi-level Front Wing -->
+    <path d="M-142 36 L142 36 L132 54 L-132 54 Z" fill="#151922" stroke="#00f0ff" stroke-width="3"/>
+    <rect x="-124" y="42" width="248" height="6" rx="3" fill="#f5c542"/>
+    <!-- Sculpted Rosso Corsa Nosecone & Sidepods -->
+    <path d="M-66 -18 L66 -18 L82 28 L-82 28 Z" fill="url(#f1red)"/>
+    <path d="M-24 -52 L24 -52 L34 38 L-34 38 Z" fill="url(#f1red)"/>
+    <!-- Titanium Halo & Visor -->
+    <path d="M-22 -24 Q0 -44 22 -24" fill="none" stroke="#e2ecf8" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="0" cy="-22" r="10" fill="#00e5ff"/>
+  </g>
+</svg>

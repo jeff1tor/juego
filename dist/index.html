@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AeroGP 3D" />
+  <meta name="theme-color" content="#050810" />
+  <title>AERO GP 3D — Fórmula 1 &amp; Aviación Comercial Antigravedad</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Contenedor WebGL 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- =========================================================
+       0. PANTALLA DE CARGA / SPLASH INICIAL
+       ========================================================= -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="splash-content">
+      <span class="splash-kicker">FIA ANTIGRAVITY SKY SERIES // MOTOR 3D PBR</span>
+      <h1 class="splash-logo">AERO<span>GP</span></h1>
+      <p class="splash-subtitle">FÓRMULA 1 &amp; AVIACIÓN COMERCIAL EN EL CIELO</p>
+      <div class="splash-bar-track">
+        <div id="splash-bar-fill" class="splash-bar-fill"></div>
+      </div>
+      <span id="splash-status" class="splash-status">Inicializando shaders PBR y telemetría de hangar...</span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       0B. AVISO DE ROTACIÓN A HORIZONTAL (MÓVILES EN VERTICAL)
+       ========================================================= -->
+  <div id="rotate-overlay" class="rotate-overlay hidden" role="dialog" aria-live="polite">
+    <div class="rotate-card glass-card">
+      <div class="rotate-icon" aria-hidden="true">📱</div>
+      <span class="splash-kicker">AERO GP 3D // MODO PANORÁMICO</span>
+      <h2 class="rotate-title">Gira tu dispositivo a horizontal</h2>
+      <p class="rotate-desc">
+        Para disfrutar los controles duales de Fórmula 1 y Vuelo Comercial a pantalla completa, coloca tu teléfono en posición horizontal.
+      </p>
+      <span class="rotate-pause-note">⏸ La partida se pausará automáticamente mientras giras la pantalla</span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       1. MENÚ PRINCIPAL: HANGAR INTERACTIVO 3D (GLASSMORPHISM)
+       ========================================================= -->
+  <section id="hangar-ui" class="overlay-screen active">
+    <header class="hangar-topbar">
+      <div class="brand-block">
+        <span class="brand-tag">FIA SKY SERIES // PADDOCK HANGAR 3D</span>
+        <h1 class="brand-title">AERO<span>GP</span> ANTIGRAVITY</h1>
+      </div>
+      <div class="hangar-top-actions">
+        <span id="gamepad-badge" class="gamepad-pill hidden">🎮 MANDO CONECTADO</span>
+        <div class="orbit-hint">🖱️ Arrastra en 3D para rotar • Rueda para zoom</div>
+        <button id="btn-quality-hangar" class="glass-btn" type="button" title="Cambiar Calidad Gráfica">
+          ⚙️ CALIDAD: ALTA
+        </button>
+        <button id="btn-touch-hangar" class="glass-btn" type="button" title="Mostrar/Ocultar Controles Táctiles">
+          📱 TÁCTIL: AUTO
+        </button>
+        <button id="btn-mute-hangar" class="glass-btn icon-btn" type="button" title="Silenciar / Activar Audio">
+          🔊 AUDIO ON
+        </button>
+      </div>
+    </header>
+
+    <!-- Columna Izquierda: Selector de 3 Circuitos + Tabla de Récords + Duelo 1v1 -->
+    <div class="hangar-left-col">
+      <div class="circuit-panel glass-card">
+        <div class="section-header">
+          <span class="section-index">PISTAS</span>
+          <span class="section-label">CIRCUITOS &amp; RÉCORDS PERSONALES</span>
+        </div>
+        <div id="circuit-selector" class="circuit-list"></div>
+      </div>
+
+      <div class="hangar-showcase-badge glass-card">
+        <div id="showcase-color-bar" class="showcase-bar"></div>
+        <div class="showcase-info">
+          <div class="showcase-kicker" id="showcase-team-name">SCUDERIA FERRARI</div>
+          <div class="showcase-driver" id="showcase-pilot-name">JEFERSON DANIEL <span>#10</span></div>
+          <div class="showcase-desc" id="showcase-team-desc">Rojo Corsa brillante, alerones negros y líneas amarillas/blancas.</div>
+          <div class="showcase-rival-line" id="showcase-rival-info">⚔️ RIVAL IA: SARAY MOLINA #24 (RED BULL RACING)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Derecho: Pilotos, Escuderías (incl. Saray GP Edition), Vehículos y Formato -->
+    <aside class="hangar-panel glass-card">
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-index">01</span>
+          <span class="section-label">PILOTO OFICIAL</span>
+          <span id="selected-pilot-badge" class="telemetry-chip">JDA #10</span>
+        </div>
+        <div id="pilot-selector" class="pilot-grid"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-index">02</span>
+          <span class="section-label">ESCUDERÍA (F1 + ESPECIAL)</span>
+          <span id="selected-team-code" class="telemetry-chip">FER</span>
+        </div>
+        <div id="team-selector" class="team-list"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-index">03</span>
+          <span class="section-label">INGENIERÍA &amp; TRANSFORMACIÓN</span>
+          <span id="preview-model-code" class="telemetry-chip">SF-26</span>
+        </div>
+
+        <button id="btn-toggle-vehicle" class="vehicle-toggle-btn" type="button">
+          <span id="vt-pill-f1" class="vt-option active">🏎️ CARRO F1</span>
+          <span class="vt-swap-icon">⇄</span>
+          <span id="vt-pill-jet" class="vt-option">✈️ AVIÓN 787/A350</span>
+        </button>
+
+        <div class="telemetry-bars">
+          <div class="spec-row">
+            <span>AERODINÁMICA</span>
+            <div class="spec-track"><div id="spec-aero" class="spec-fill" style="width: 95%"></div></div>
+            <strong id="spec-aero-val">95</strong>
+          </div>
+          <div class="spec-row">
+            <span>POTENCIA / TURBINAS</span>
+            <div class="spec-track"><div id="spec-power" class="spec-fill" style="width: 98%"></div></div>
+            <strong id="spec-power-val">98</strong>
+          </div>
+          <div class="spec-row">
+            <span>CONTROL &amp; CURVA</span>
+            <div class="spec-track"><div id="spec-grip" class="spec-fill" style="width: 93%"></div></div>
+            <strong id="spec-grip-val">93</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <span class="section-index">04</span>
+          <span class="section-label">CLIMA &amp; VUELTAS GP</span>
+          <span id="selected-gp-chip" class="telemetry-chip">3 VUELTAS</span>
+        </div>
+        <div id="weather-selector" class="pill-selector-row"></div>
+        <div id="laps-selector" class="pill-selector-row"></div>
+      </div>
+
+      <button id="btn-start-race" class="start-race-btn" type="button">
+        <span class="start-btn-main">INICIAR CARRERA 1 VS 1</span>
+        <span class="start-btn-sub">PARRILLA FIA &amp; SEMÁFORO DE SALIDA ▶</span>
+      </button>
+    </aside>
+  </section>
+
+  <!-- =========================================================
+       2. HUD ESTILO TRANSMISIÓN OFICIAL DE F1 (EN CARRERA 1v1)
+       ========================================================= -->
+  <section id="race-hud" class="overlay-screen">
+    <div class="hud-header-bar">
+      <!-- Torre Superior Izquierda -->
+      <div class="hud-top-left glass-card">
+        <div class="f1-tower-row">
+          <div id="hud-pos-badge" class="f1-pos-badge pos-p1">P1</div>
+          <div id="hud-team-stripe" class="f1-team-stripe"></div>
+          <div id="hud-team-badge" class="f1-team-code">FER</div>
+          <div class="f1-driver-block">
+            <div id="hud-driver-name" class="f1-driver-name">JEFERSON DANIEL</div>
+            <div id="hud-team-sub" class="f1-team-sub">SCUDERIA FERRARI • #10</div>
+          </div>
+        </div>
+        <div class="hud-delta-row">
+          <span id="hud-rival-label" class="rival-vs-label">VS S. MOLINA (RBR)</span>
+          <strong id="hud-rival-delta" class="rival-delta-val ahead mono">-0.4s</strong>
+        </div>
+        <div class="hud-mode-row">
+          <span id="hud-circuit-caption" class="mode-caption">SKY GP CLÁSICO</span>
+          <span id="hud-mode-pill" class="mode-pill mode-f1">MODO F1</span>
+        </div>
+      </div>
+
+      <!-- Cronómetro Central -->
+      <div class="hud-top-center glass-card">
+        <div class="timing-cell">
+          <span class="timing-label">VUELTA</span>
+          <strong id="hud-lap" class="timing-value">1 / 3</strong>
+        </div>
+        <div class="timing-divider"></div>
+        <div class="timing-cell main-timer">
+          <span class="timing-label">TIEMPO DE VUELTA</span>
+          <strong id="hud-lap-time" class="timing-value mono">00:00.000</strong>
+          <small id="hud-best-lap" class="best-lap-text">MEJOR: --:--.---</small>
+        </div>
+        <div class="timing-divider"></div>
+        <div class="timing-cell">
+          <span class="timing-label">AROS</span>
+          <strong id="hud-rings" class="timing-value">0 / 14</strong>
+        </div>
+        <div class="timing-divider"></div>
+        <div class="timing-cell">
+          <span class="timing-label">FPS</span>
+          <strong id="hud-fps" class="timing-value mono fps-readout">60 FPS</strong>
+        </div>
+      </div>
+
+      <!-- Botones Superiores Derechos: Cámara, Transformar, Pausa/Foto, Audio y Hangar -->
+      <div class="hud-top-right">
+        <button id="btn-hud-camera" class="glass-btn hud-action-btn" type="button" title="Tecla C">
+          🎥 [C] DINÁMICA
+        </button>
+        <button id="btn-hud-transform" class="glass-btn hud-action-btn" type="button" title="Tecla T">
+          ⇄ [T] TRANSF.
+        </button>
+        <button id="btn-hud-pause" class="glass-btn hud-action-btn" type="button" title="Tecla P o Esc">
+          ⏸ [P] PAUSA / FOTO
+        </button>
+        <button id="btn-mute-race" class="glass-btn hud-action-btn" type="button">
+          🔊 AUDIO ON
+        </button>
+        <button id="btn-back-hangar" class="glass-btn hud-action-btn danger-hover" type="button">
+          ⌂ HANGAR
+        </button>
+      </div>
+    </div>
+
+    <!-- Notificación Oficial TEAM RADIO F1 -->
+    <div id="hud-team-radio" class="team-radio-card glass-card">
+      <div class="radio-top-row">
+        <span id="radio-team-tag" class="radio-team-tag">FER RADIO</span>
+        <span id="radio-speaker" class="radio-speaker">INGENIERO DE PISTA</span>
+        <div class="radio-waveform" aria-hidden="true">
+          <span class="radio-wave-bar"></span>
+          <span class="radio-wave-bar"></span>
+          <span class="radio-wave-bar"></span>
+          <span class="radio-wave-bar"></span>
+          <span class="radio-wave-bar"></span>
+          <span class="radio-wave-bar"></span>
+          <span class="radio-wave-bar"></span>
+        </div>
+      </div>
+      <p id="radio-message" class="radio-message">“Despegue confirmado, tren arriba.”</p>
+    </div>
+
+    <!-- Semáforo Oficial FIA de 5 Luces Rojas -->
+    <div id="hud-start-lights" class="f1-start-lights-box hidden">
+      <div class="f1-lights-gantry">
+        <div class="f1-light-pod" data-pod="0"><span></span><span></span></div>
+        <div class="f1-light-pod" data-pod="1"><span></span><span></span></div>
+        <div class="f1-light-pod" data-pod="2"><span></span><span></span></div>
+        <div class="f1-light-pod" data-pod="3"><span></span><span></span></div>
+        <div class="f1-light-pod" data-pod="4"><span></span><span></span></div>
+      </div>
+      <div id="f1-lights-caption" class="f1-lights-caption">
+        PARRILLA LISTA // PULSA [W] AL APAGARSE LAS LUCES PARA SALIDA PERFECTA
+      </div>
+    </div>
+
+    <!-- Banner Central Dinámico de Eventos -->
+    <div id="hud-banner" class="hud-banner">
+      <span id="hud-banner-text">PORTAL ANTIGRAVEDAD // MODO VUELO</span>
+    </div>
+
+    <!-- Columna Inferior Izquierda: Minimapa Radar 1v1 + Guía de Controles -->
+    <div class="hud-left-stack">
+      <div class="minimap-card glass-card">
+        <div class="minimap-header">
+          <span>RADAR 1V1</span>
+          <span id="minimap-weather-tag" class="minimap-tag">☀️ DÍA</span>
+        </div>
+        <canvas id="hud-minimap" width="152" height="152"></canvas>
+      </div>
+
+      <div class="hud-bottom-left glass-card desktop-controls-legend">
+        <div id="controls-title" class="controls-header">CONTROLES // MODO F1</div>
+        <div id="controls-f1-list" class="controls-grid">
+          <div><kbd>W</kbd><kbd>S</kbd> Acelerar / Frenar</div>
+          <div><kbd>A</kbd><kbd>D</kbd> Giro + Derrape</div>
+          <div><kbd>ESPACIO</kbd> Turbo DRS • <kbd>C</kbd> Cámara</div>
+          <div><kbd>T</kbd> Transformar • <kbd>P</kbd> Modo Foto</div>
+        </div>
+        <div id="controls-jet-list" class="controls-grid hidden">
+          <div><kbd>W</kbd><kbd>S</kbd> Subir / Bajar Nariz</div>
+          <div><kbd>A</kbd><kbd>D</kbd> Alabeo y Giro</div>
+          <div><kbd>ESPACIO</kbd> Máx. Turbinas • <kbd>C</kbd> Cámara</div>
+          <div><kbd>T</kbd> Transformar • <kbd>P</kbd> Modo Foto</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Velocímetro Digital Oficial F1 / Aviónica -->
+    <div class="hud-bottom-right glass-card">
+      <div class="aero-assist-row">
+        <span id="hud-slipstream-pill" class="assist-pill slipstream hidden">💨 REBUFO AERODINÁMICO +22 KM/H</span>
+        <span id="hud-landing-pill" class="assist-pill landing hidden">🛬 ASISTENTE MAGNÉTICO DE ATERRIZAJE</span>
+      </div>
+
+      <div class="speedo-top">
+        <div class="speed-main-block">
+          <span id="hud-speed-value" class="speed-digits mono">0</span>
+          <span id="hud-speed-unit" class="speed-unit">KM/H</span>
+        </div>
+
+        <div id="hud-f1-subtelemetry" class="sub-telemetry-box">
+          <span class="sub-tel-label">MARCHA</span>
+          <strong id="hud-gear" class="gear-digit">N</strong>
+          <span id="hud-drs-badge" class="drs-badge">DRS</span>
+        </div>
+
+        <div id="hud-jet-subtelemetry" class="sub-telemetry-box hidden">
+          <span class="sub-tel-label">ALTÍMETRO</span>
+          <strong id="hud-altitude" class="alt-digits mono">850 M</strong>
+          <span class="mach-tag">JET THRUST</span>
+        </div>
+      </div>
+
+      <div class="turbo-section">
+        <div class="turbo-labels">
+          <span id="hud-turbo-title">TURBO ERS / DRS</span>
+          <strong id="hud-turbo-pct" class="mono">100%</strong>
+        </div>
+        <div class="turbo-bar-bg">
+          <div id="hud-turbo-fill" class="turbo-bar-fill" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles Táctiles Automáticos para Móvil / Tablet -->
+    <div id="touch-controls" class="touch-controls-layer hidden">
+      <div class="touch-left-pad">
+        <button id="touch-pitch-up" class="touch-btn touch-small hidden" type="button">▲ NARIZ</button>
+        <div class="touch-steer-row">
+          <button id="touch-left" class="touch-btn touch-steer" type="button">◀</button>
+          <button id="touch-right" class="touch-btn touch-steer" type="button">▶</button>
+        </div>
+        <button id="touch-pitch-down" class="touch-btn touch-small hidden" type="button">▼ PICADO</button>
+        <button id="touch-brake" class="touch-btn touch-small" type="button">■ FRENO</button>
+      </div>
+
+      <div class="touch-right-pad">
+        <button id="touch-transform" class="touch-btn touch-transform-btn" type="button">⇄ TRANSF.</button>
+        <div class="touch-drive-row">
+          <button id="touch-boost" class="touch-btn touch-boost-btn" type="button">⚡ TURBO</button>
+          <button id="touch-accel" class="touch-btn touch-accel-btn" type="button">ACELERAR ▲</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       2B. MENÚ DE PAUSA Y MODO FOTO 3D LIBRE
+       ========================================================= -->
+  <section id="pause-ui" class="overlay-screen">
+    <div id="pause-modal" class="pause-card glass-card">
+      <span class="podium-kicker">CARRERA EN PAUSA // TELEMETRÍA CONGELADA</span>
+      <h2 class="pause-title">PAUSA &amp; AJUSTES</h2>
+      <p class="pause-desc">Activa el Modo Foto 3D para ocultar el HUD y orbitar libremente 360° alrededor de tu F1 o Avión Comercial.</p>
+
+      <div class="pause-actions">
+        <button id="btn-resume-race" class="start-race-btn" type="button">
+          <span class="start-btn-main">▶ REANUDAR CARRERA</span>
+        </button>
+        <button id="btn-enter-photo" class="glass-btn photo-cta-btn" type="button">
+          📸 ACTIVAR MODO FOTO 3D (OCULTAR HUD)
+        </button>
+        <button id="btn-quality-pause" class="glass-btn" type="button">
+          ⚙️ CALIDAD GRÁFICA: ALTA
+        </button>
+        <button id="btn-pause-restart" class="glass-btn" type="button">
+          🔄 REINICIAR GRAN PREMIO
+        </button>
+        <button id="btn-pause-hangar" class="glass-btn danger-hover" type="button">
+          ⌂ VOLVER AL HANGAR
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra mínima flotante en Modo Foto 3D -->
+    <div id="photo-mode-bar" class="photo-mode-bar glass-card hidden">
+      <span id="photo-hint-text">📸 <strong>MODO FOTO 3D</strong> • Arrastra para orbitar • Rueda para zoom • Clic derecho para desplazar • <kbd>H</kbd> Ocultar guía</span>
+      <div class="photo-bar-btns">
+        <button id="btn-photo-hide-ui" class="glass-btn" type="button">👁️ [H] LIMPIAR PANTALLA</button>
+        <button id="btn-exit-photo" class="glass-btn photo-exit-btn" type="button">↩ SALIR MODO FOTO</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       3. PANTALLA DE META Y PODIO 3D CINEMÁTICO
+       ========================================================= -->
+  <section id="podium-ui" class="overlay-screen">
+    <header class="hangar-topbar">
+      <div class="brand-block">
+        <span class="brand-tag">CLASIFICACIÓN OFICIAL FIA // CEREMONIA DE PODIO 3D</span>
+        <h2 id="podium-headline" class="brand-title">🏆 ¡VICTORIA EN EL GRAN PREMIO!</h2>
+      </div>
+      <div class="hangar-top-actions">
+        <button id="btn-mute-podium" class="glass-btn icon-btn" type="button">🔊 AUDIO ON</button>
+      </div>
+    </header>
+
+    <aside class="podium-panel glass-card">
+      <div class="podium-kicker" id="podium-subheadline">GRAN PREMIO ANTIGRAVITY COMPLETADO</div>
+
+      <div id="podium-standings" class="standings-list"></div>
+
+      <div class="podium-stats-grid">
+        <div class="pstat-box">
+          <span>TIEMPO TOTAL</span>
+          <strong id="podium-total-time" class="mono">00:00.000</strong>
+        </div>
+        <div class="pstat-box">
+          <span>MEJOR VUELTA</span>
+          <strong id="podium-best-lap" class="mono">00:00.000</strong>
+        </div>
+        <div class="pstat-box">
+          <span>AROS AÉREOS</span>
+          <strong id="podium-rings-total">0</strong>
+        </div>
+        <div class="pstat-box">
+          <span>CIRCUITO / CLIMA</span>
+          <strong id="podium-weather-label">Sky Clásico</strong>
+        </div>
+      </div>
+
+      <button id="btn-podium-toggle-vehicle" class="vehicle-toggle-btn" type="button">
+        <span id="pod-pill-f1" class="vt-option active">🏎️ MONOPLAZA F1</span>
+        <span class="vt-swap-icon">⇄</span>
+        <span id="pod-pill-jet" class="vt-option">✈️ AVIÓN GANADOR</span>
+      </button>
+
+      <div class="podium-actions">
+        <button id="btn-rematch" class="start-race-btn" type="button">
+          <span class="start-btn-main">🔄 REVANCHA INMEDIATA</span>
+          <span class="start-btn-sub">NUEVA SALIDA EN PARRILLA 1 VS 1 ▶</span>
+        </button>
+        <button id="btn-podium-hangar" class="glass-btn podium-hangar-btn" type="button">
+          ⌂ VOLVER AL HANGAR
+        </button>
+      </div>
+    </aside>
+  </section>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
