@@ -211,6 +211,17 @@ class AeroGPGame {
         this.audio.playTurbo();
         this.chaseCam.addShake(0.25);
       },
+      onRespawn: (mode, reasonLabel) => {
+        this.ui.triggerRespawnFlash();
+        this.audio.playRespawnChime();
+        this.chaseCam.addShake(0.24);
+        this.ui.showBanner(`↺ ${reasonLabel}`, 1400);
+        try {
+          navigator.vibrate?.([20, 30, 20]);
+        } catch {
+          // Safe no-op
+        }
+      },
       onLapComplete: (newLap, totalLaps, lapSec) => {
         const pilot = PILOTS[this.selectedPilotId];
         const team = TEAMS[this.selectedTeamId];
@@ -244,6 +255,12 @@ class AeroGPGame {
     this.touchControls = new TouchControls({
       onAnyInput: () => this.audio.unlock(),
       onOrientationPauseChange: (isPortraitBlocked) => this.setOrientationPaused(isPortraitBlocked),
+      onButtonFeedback: (type) => this.audio.playTouchTick(type),
+      onAutoAccelChange: (enabled) => {
+        this.ui?.setAutoAccelLabel(enabled);
+        this.audio.playUiBlip(enabled ? 680 : 420);
+        this.ui?.showBanner(enabled ? '⚡ AUTO-ACELERACIÓN ON' : 'AUTO-ACELERACIÓN OFF', 1100);
+      },
       onThrottleEdge: (down) => {
         if (this.gameState === 'RACING' || this.gameState === 'COUNTDOWN') {
           this.controller.notifyThrottleEdge(down, performance.now());
@@ -343,7 +360,15 @@ class AeroGPGame {
       onToggleTouchMode: () => {
         const active = this.touchControls.toggleManualOverride();
         this.ui.setTouchButtonLabel(active);
+        if (this.gameState === 'RACING' || this.gameState === 'COUNTDOWN') {
+          this.touchControls.syncVisibility(true, this.vehicleRig.currentMode === 'jet');
+        }
         this.audio.playUiBlip(520);
+      },
+      onToggleAutoAccel: () => {
+        const enabled = this.touchControls.toggleAutoAccel();
+        this.ui.setAutoAccelLabel(enabled);
+        this.audio.playUiBlip(enabled ? 680 : 420);
       },
       onTogglePodiumVehicle: () => {
         if (this.gameState !== 'PODIUM' || !this._activePodiumWinnerRig) return;
@@ -363,6 +388,7 @@ class AeroGPGame {
     });
 
     this.ui.setTouchButtonLabel(this.touchControls.isActive());
+    this.ui.setAutoAccelLabel(this.touchControls.autoAccel);
     this._refreshConfiguration(false);
   }
 
@@ -798,7 +824,8 @@ class AeroGPGame {
     this.controller.analog.boost = false;
 
     const canDriveNow = this.gameState === 'RACING' || this.gameState === 'COUNTDOWN';
-    const touchUsed = canDriveNow && this.touchControls.applyToController(this.controller);
+    const isRacingLiveFrame = this.gameState === 'RACING';
+    const touchUsed = canDriveNow && this.touchControls.applyToController(this.controller, isRacingLiveFrame);
     if (!touchUsed) {
       this.gamepad.poll(this.controller, canDriveNow);
     } else {
@@ -842,7 +869,8 @@ class AeroGPGame {
       });
       this.controller.update(dt, {
         racingStarted: isRacingLive,
-        rivalController: this.rivalController
+        rivalController: this.rivalController,
+        mobileAssist: this.touchControls.isActive()
       });
 
       if (this.gameState === 'PODIUM') {
@@ -850,7 +878,7 @@ class AeroGPGame {
         return;
       }
 
-      // Sync contextual Touch Pitch/Brake buttons if mode switched
+      // Sync contextual Touch Pitch arrows & glowing Transform button near portals
       this.touchControls.syncVisibility(true, this.vehicleRig.currentMode === 'jet');
 
       this.chaseCam.update(dt, this.controller);
@@ -865,6 +893,7 @@ class AeroGPGame {
 
       const telemetry = this.controller.getTelemetry(this.rivalController);
       telemetry.fps = this.smoothedFps;
+      this.touchControls.setTransformHighlight(telemetry.transformHighlighted);
       this.ui.updateHUD(telemetry);
       this.audio.updateContinuous(telemetry);
 

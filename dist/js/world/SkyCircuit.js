@@ -1197,6 +1197,61 @@ export class SkyCircuit {
     return best;
   }
 
+  /**
+   * Finds the exact closest safe asphalt checkpoint for F1 respawn
+   * (clamped away from ramp tips so the car always spawns cleanly on solid asphalt).
+   */
+  findNearestRespawnTrackSample(worldPos, preferredTrackId = null) {
+    let best = null;
+    let bestDistSq = Infinity;
+
+    const scanTracks = (trackFilter) => {
+      for (const track of this.tracks) {
+        if (trackFilter !== null && track.id !== trackFilter) continue;
+        const minIdx = 6;
+        const maxIdx = Math.max(minIdx, track.samples.length - 14);
+        for (let i = minIdx; i <= maxIdx; i++) {
+          const sample = track.samples[i];
+          const dx = worldPos.x - sample.pos.x;
+          const dy = worldPos.y - sample.pos.y;
+          const dz = worldPos.z - sample.pos.z;
+          const dSq = dx * dx + dy * dy * 0.75 + dz * dz;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            best = { track, sample, distSq: dSq, dist: Math.sqrt(dSq) };
+          }
+        }
+      }
+    };
+
+    if (preferredTrackId !== null) scanTracks(preferredTrackId);
+    if (!best) scanTracks(null);
+    return best;
+  }
+
+  /**
+   * Finds the closest point along the master closed circuit path (optionally restricted
+   * to aerial flight corridors for exact Airliner respawn).
+   */
+  findClosestMasterSample(worldPos, aerialOnly = false) {
+    let best = null;
+    let bestDistSq = Infinity;
+
+    for (let i = 0; i < this.masterSamples.length; i++) {
+      const sample = this.masterSamples[i];
+      if (aerialOnly && !this.isAerialU(sample.u)) continue;
+      const dx = worldPos.x - sample.pos.x;
+      const dy = worldPos.y - sample.pos.y;
+      const dz = worldPos.z - sample.pos.z;
+      const dSq = dx * dx + dy * dy * 0.65 + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = { sample, distSq: dSq, dist: Math.sqrt(dSq) };
+      }
+    }
+    return best;
+  }
+
   update(dt) {
     this.animTime += dt;
 

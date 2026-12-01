@@ -10,24 +10,26 @@ import {
 } from '../config/teamsAndPilots.js';
 import { CIRCUITS, CIRCUIT_ORDER } from '../config/circuits.js';
 
+const TURBO_ARC_LEN = 160;
+
 /**
- * Complete UI Controller (Phase 3)
- * Coordinates:
- * - Hangar 3D Selectors (3 Circuits + Personal Best Records, Pilots, 6 Escuderías incl. Saray GP Edition,
- *   Vehicle Morph Toggle, Weather, Laps, Graphics Quality, Touch Toggle)
- * - Official F1 Broadcast HUD (P1/P2, Rival Delta, Laps, Camera Toggle, Pause/Photo Button, FPS)
- * - Pause Menu & Free-Orbit 3D Photo Mode Bar
- * - 3D Podium & Standings Screen
+ * Minimalist UX/UI Controller (iOS & Mobile Landscape First + Crisp Desktop)
+ * - Clean single-row Race HUD: P1/P2 + delta, Lap + Timer, and 2 top-right icon buttons (Camera & Pause)
+ * - Secondary toggles (Audio, Quality, Auto-Accel, Touch Mode, Hangar) live cleanly inside Pause
+ * - Minimalist Speedometer (KM/H or NUDOS) + curved SVG Turbo DRS bar with zero clutter
+ * - Compact Hangar with always-visible "INICIAR CARRERA" CTA on mobile landscape
  */
 export class UIManager {
   constructor(callbacks) {
     this.callbacks = callbacks;
     this.bannerTimeout = null;
+    this.respawnFlashTimeout = null;
 
     this.hangarScreen = document.getElementById('hangar-ui');
     this.raceHud = document.getElementById('race-hud');
     this.pauseScreen = document.getElementById('pause-ui');
     this.podiumScreen = document.getElementById('podium-ui');
+    this.respawnFlashEl = document.getElementById('respawn-flash');
 
     this._cacheElements();
     this._renderSelectors();
@@ -45,6 +47,8 @@ export class UIManager {
     this.btnQualityHangar = document.getElementById('btn-quality-hangar');
     this.btnQualityPause = document.getElementById('btn-quality-pause');
     this.btnTouchHangar = document.getElementById('btn-touch-hangar');
+    this.btnTouchPause = document.getElementById('btn-touch-pause');
+    this.btnAutoAccelPause = document.getElementById('btn-autoaccel-pause');
 
     this.pilotBadge = document.getElementById('selected-pilot-badge');
     this.teamCodeChip = document.getElementById('selected-team-code');
@@ -67,23 +71,12 @@ export class UIManager {
     this.showcaseTeamDesc = document.getElementById('showcase-team-desc');
     this.showcaseRivalInfo = document.getElementById('showcase-rival-info');
 
-    // Race HUD
+    // Minimalist Race HUD
     this.hudPosBadge = document.getElementById('hud-pos-badge');
     this.hudTeamStripe = document.getElementById('hud-team-stripe');
-    this.hudTeamBadge = document.getElementById('hud-team-badge');
-    this.hudDriverName = document.getElementById('hud-driver-name');
-    this.hudTeamSub = document.getElementById('hud-team-sub');
-    this.hudRivalLabel = document.getElementById('hud-rival-label');
     this.hudRivalDelta = document.getElementById('hud-rival-delta');
-    this.hudCircuitCaption = document.getElementById('hud-circuit-caption');
-    this.hudModePill = document.getElementById('hud-mode-pill');
-
     this.hudLap = document.getElementById('hud-lap');
     this.hudLapTime = document.getElementById('hud-lap-time');
-    this.hudBestLap = document.getElementById('hud-best-lap');
-    this.hudRings = document.getElementById('hud-rings');
-    this.hudFps = document.getElementById('hud-fps');
-
     this.btnHudCamera = document.getElementById('btn-hud-camera');
 
     this.startLightsBox = document.getElementById('hud-start-lights');
@@ -93,25 +86,14 @@ export class UIManager {
     this.hudBanner = document.getElementById('hud-banner');
     this.hudBannerText = document.getElementById('hud-banner-text');
 
-    this.minimapWeatherTag = document.getElementById('minimap-weather-tag');
-    this.controlsTitle = document.getElementById('controls-title');
-    this.controlsF1List = document.getElementById('controls-f1-list');
-    this.controlsJetList = document.getElementById('controls-jet-list');
-
     this.hudSlipstreamPill = document.getElementById('hud-slipstream-pill');
     this.hudLandingPill = document.getElementById('hud-landing-pill');
+    this.hudBoundaryPill = document.getElementById('hud-boundary-pill');
 
     this.hudSpeedValue = document.getElementById('hud-speed-value');
     this.hudSpeedUnit = document.getElementById('hud-speed-unit');
-    this.hudF1Sub = document.getElementById('hud-f1-subtelemetry');
-    this.hudJetSub = document.getElementById('hud-jet-subtelemetry');
-    this.hudGear = document.getElementById('hud-gear');
-    this.hudDrsBadge = document.getElementById('hud-drs-badge');
-    this.hudAltitude = document.getElementById('hud-altitude');
-
-    this.hudTurboTitle = document.getElementById('hud-turbo-title');
-    this.hudTurboPct = document.getElementById('hud-turbo-pct');
-    this.hudTurboFill = document.getElementById('hud-turbo-fill');
+    this.hudSubChip = document.getElementById('hud-sub-chip');
+    this.hudTurboArc = document.getElementById('hud-turbo-arc');
 
     // Pause & Photo Mode
     this.pauseModal = document.getElementById('pause-modal');
@@ -129,7 +111,7 @@ export class UIManager {
     this.podPillJet = document.getElementById('pod-pill-jet');
 
     this.btnMuteHangar = document.getElementById('btn-mute-hangar');
-    this.btnMuteRace = document.getElementById('btn-mute-race');
+    this.btnMutePause = document.getElementById('btn-mute-pause');
     this.btnMutePodium = document.getElementById('btn-mute-podium');
   }
 
@@ -170,7 +152,7 @@ export class UIManager {
           <span style="background:${accentVis}"></span>
         </div>
         <span class="team-btn-title">${t.name}</span>
-        ${t.isSpecialUnlocked ? '<span class="special-star-tag">★ ESPECIAL</span>' : ''}
+        ${t.isSpecialUnlocked ? '<span class="special-star-tag">★</span>' : ''}
         <span class="team-btn-code">${t.code}</span>
       `;
       btn.addEventListener('click', () => this.callbacks.onSelectTeam?.(t.id));
@@ -203,9 +185,6 @@ export class UIManager {
     });
   }
 
-  /**
-   * Renders the 3 Antigravity Circuit Cards along with their localStorage Personal Best Record!
-   */
   renderCircuitCards(selectedCircuitId, recordsMap = {}) {
     this.circuitContainer.innerHTML = '';
     CIRCUIT_ORDER.forEach((cid) => {
@@ -222,7 +201,7 @@ export class UIManager {
              <span>${rec.pilotShort} • ${rec.teamCode}</span>
            </div>`
         : `<div class="circuit-record-line empty">
-             <span>⏱️ RÉCORD PERSONAL</span>
+             <span>⏱️ RÉCORD</span>
              <span>--:--.---</span>
            </div>`;
 
@@ -246,14 +225,6 @@ export class UIManager {
 
     document.getElementById('btn-start-race').addEventListener('click', () => {
       this.callbacks.onStartRace?.();
-    });
-
-    document.getElementById('btn-back-hangar').addEventListener('click', () => {
-      this.callbacks.onReturnHangar?.();
-    });
-
-    document.getElementById('btn-hud-transform').addEventListener('click', () => {
-      this.callbacks.onManualTransform?.();
     });
 
     this.btnHudCamera.addEventListener('click', () => {
@@ -289,13 +260,17 @@ export class UIManager {
       this.callbacks.onReturnHangar?.();
     });
 
-    // Quality & Touch toggles
+    // Quality, Touch & Auto-Accel toggles
     const handleQuality = () => this.callbacks.onToggleQuality?.();
     this.btnQualityHangar.addEventListener('click', handleQuality);
     this.btnQualityPause.addEventListener('click', handleQuality);
 
-    this.btnTouchHangar.addEventListener('click', () => {
-      this.callbacks.onToggleTouchMode?.();
+    const handleTouchToggle = () => this.callbacks.onToggleTouchMode?.();
+    this.btnTouchHangar.addEventListener('click', handleTouchToggle);
+    this.btnTouchPause.addEventListener('click', handleTouchToggle);
+
+    this.btnAutoAccelPause.addEventListener('click', () => {
+      this.callbacks.onToggleAutoAccel?.();
     });
 
     // Podium actions
@@ -313,7 +288,7 @@ export class UIManager {
 
     const handleMute = () => this.callbacks.onToggleMute?.();
     this.btnMuteHangar.addEventListener('click', handleMute);
-    this.btnMuteRace.addEventListener('click', handleMute);
+    this.btnMutePause.addEventListener('click', handleMute);
     this.btnMutePodium.addEventListener('click', handleMute);
   }
 
@@ -343,13 +318,10 @@ export class UIManager {
     });
 
     const weather = WEATHER_PRESETS[weatherId] || WEATHER_PRESETS.day;
-    const circuit = CIRCUITS[circuitId] || CIRCUITS.classic;
 
     this.pilotBadge.textContent = `${pilot.code} #${pilot.number}`;
     this.teamCodeChip.textContent = team.code;
     this.selectedGpChip.textContent = `${totalLaps === 1 ? '1 VUELTA' : `${totalLaps} VUELTAS`} • ${weather.shortLabel}`;
-    this.minimapWeatherTag.textContent = weather.shortLabel;
-    this.hudCircuitCaption.textContent = circuit.shortName;
 
     const isJet = previewMode === 'jet';
     this.vtPillF1.classList.toggle('active', !isJet);
@@ -372,25 +344,27 @@ export class UIManager {
     this.showcaseRivalInfo.textContent = `⚔️ RIVAL IA: ${rivalCfg.pilot.name.toUpperCase()} #${rivalCfg.pilot.number} (${rivalCfg.team.name.toUpperCase()})`;
 
     this.hudTeamStripe.style.background = primaryUI;
-    this.hudTeamBadge.style.background = team.primary;
-    this.hudTeamBadge.textContent = team.code;
-    this.hudDriverName.textContent = pilot.name.toUpperCase();
-    this.hudTeamSub.textContent = `${team.name.toUpperCase()} • #${pilot.number}`;
-    this.hudRivalLabel.textContent = `VS ${rivalCfg.pilot.shortName} (${rivalCfg.team.code})`;
   }
 
   setCameraLabel(viewLabel) {
-    this.btnHudCamera.textContent = `🎥 [C] ${viewLabel}`;
+    this.btnHudCamera.title = `Cámara: ${viewLabel} [C]`;
   }
 
   setQualityLabel(qualityLevel) {
     const txt = qualityLevel === 'medium' ? 'MEDIA' : 'ALTA';
-    this.btnQualityHangar.textContent = `⚙️ CALIDAD: ${txt}`;
-    this.btnQualityPause.textContent = `⚙️ CALIDAD GRÁFICA: ${txt}`;
+    this.btnQualityHangar.textContent = `⚙️ ${txt}`;
+    this.btnQualityPause.textContent = `⚙️ CALIDAD: ${txt}`;
   }
 
   setTouchButtonLabel(isTouchActive) {
-    this.btnTouchHangar.textContent = isTouchActive ? '📱 TÁCTIL: ON' : '📱 TÁCTIL: OFF';
+    const label = isTouchActive ? 'ON' : 'OFF';
+    this.btnTouchHangar.textContent = `📱 ${label}`;
+    this.btnTouchPause.textContent = `📱 TÁCTIL: ${label}`;
+  }
+
+  setAutoAccelLabel(enabled) {
+    this.btnAutoAccelPause.textContent = enabled ? '⚡ AUTO-GAS: ON' : '⚡ AUTO-GAS: OFF';
+    this.btnAutoAccelPause.classList.toggle('active-toggle', enabled);
   }
 
   setGamepadConnected(isConnected) {
@@ -418,6 +392,17 @@ export class UIManager {
     this.photoModeBar.classList.toggle('clean-shot');
   }
 
+  triggerRespawnFlash() {
+    if (!this.respawnFlashEl) return;
+    this.respawnFlashEl.classList.remove('active');
+    void this.respawnFlashEl.offsetWidth; // Restart CSS animation cleanly
+    this.respawnFlashEl.classList.add('active');
+    if (this.respawnFlashTimeout) clearTimeout(this.respawnFlashTimeout);
+    this.respawnFlashTimeout = setTimeout(() => {
+      this.respawnFlashEl.classList.remove('active');
+    }, 520);
+  }
+
   setStartLightsState({ visible, redCount = 0, lightsOut = false }) {
     this.startLightsBox.classList.toggle('hidden', !visible);
     if (!visible) return;
@@ -428,18 +413,17 @@ export class UIManager {
     });
 
     this.startLightsCaption.textContent = lightsOut
-      ? '🟢 ¡LUCES FUERA! ¡ARRANCA EL GRAN PREMIO!'
-      : '🔴 SECUENCIA FIA // PULSA [W] AL APAGARSE LAS LUCES PARA SALIDA PERFECTA';
+      ? '🟢 ¡YA!'
+      : 'ACELERA AL APAGARSE LAS LUCES';
   }
 
   setMutedState(isMuted) {
-    const label = isMuted ? '🔇 SILENCIADO' : '🔊 AUDIO ON';
-    this.btnMuteHangar.textContent = label;
-    this.btnMuteRace.textContent = label;
-    this.btnMutePodium.textContent = label;
+    this.btnMuteHangar.textContent = isMuted ? '🔇 OFF' : '🔊 ON';
+    this.btnMutePause.textContent = isMuted ? '🔇 AUDIO: OFF' : '🔊 AUDIO: ON';
+    this.btnMutePodium.textContent = isMuted ? '🔇 OFF' : '🔊 ON';
   }
 
-  showBanner(message, durationMs = 2400) {
+  showBanner(message, durationMs = 1900) {
     this.hudBannerText.textContent = message;
     this.hudBanner.classList.add('visible');
     if (this.bannerTimeout) clearTimeout(this.bannerTimeout);
@@ -460,48 +444,28 @@ export class UIManager {
     this.hudRivalDelta.textContent = `${sign}${delta.toFixed(1)}s`;
     this.hudRivalDelta.className = `rival-delta-val mono ${delta <= 0 ? 'ahead' : 'behind'}`;
 
-    this.hudModePill.textContent = isJet ? 'MODO VUELO' : 'MODO F1';
-    this.hudModePill.className = `mode-pill ${isJet ? 'mode-jet' : 'mode-f1'}`;
-
-    this.controlsTitle.textContent = isJet
-      ? 'CONTROLES // AVIÓN COMERCIAL'
-      : 'CONTROLES // MODO F1';
-    this.controlsF1List.classList.toggle('hidden', isJet);
-    this.controlsJetList.classList.toggle('hidden', !isJet);
+    this.hudLap.textContent = `${telemetry.lap}/${telemetry.totalLaps}`;
+    this.hudLapTime.textContent = formatLapTime(telemetry.lapTimeSec);
 
     this.hudSlipstreamPill.classList.toggle('hidden', !telemetry.slipstreamActive);
     this.hudLandingPill.classList.toggle('hidden', !telemetry.landingAssistActive);
+    this.hudBoundaryPill.classList.toggle('hidden', !telemetry.boundaryWarning);
 
     this.hudSpeedValue.textContent = isJet ? telemetry.knots : telemetry.kmh;
     this.hudSpeedUnit.textContent = isJet ? 'NUDOS' : 'KM/H';
+    this.hudSubChip.textContent = isJet
+      ? `${telemetry.altitudeMeters}M`
+      : telemetry.boostActive
+        ? 'DRS'
+        : `M${telemetry.gear}`;
+    this.hudSubChip.classList.toggle('drs-live', !isJet && telemetry.boostActive);
+    this.hudSubChip.classList.toggle('jet-live', isJet);
 
-    this.hudF1Sub.classList.toggle('hidden', isJet);
-    this.hudJetSub.classList.toggle('hidden', !isJet);
-
-    if (!isJet) {
-      this.hudGear.textContent = telemetry.gear;
-      this.hudDrsBadge.classList.toggle('active', telemetry.boostActive);
-      this.hudTurboTitle.textContent = 'TURBO ERS / DRS';
-    } else {
-      this.hudAltitude.textContent = `${telemetry.altitudeMeters.toLocaleString('es-ES')} M`;
-      this.hudTurboTitle.textContent = 'POTENCIA DE TURBINAS';
-    }
-
-    const pct = Math.round(telemetry.turboEnergy);
-    this.hudTurboPct.textContent = `${pct}%`;
-    this.hudTurboFill.style.width = `${pct}%`;
-
-    this.hudLap.textContent = `${telemetry.lap} / ${telemetry.totalLaps}`;
-    this.hudLapTime.textContent = formatLapTime(telemetry.lapTimeSec);
-    if (telemetry.bestLapSec !== null) {
-      this.hudBestLap.textContent = `MEJOR: ${formatLapTime(telemetry.bestLapSec)}`;
-    } else {
-      this.hudBestLap.textContent = 'MEJOR: --:--.---';
-    }
-    this.hudRings.textContent = `${telemetry.ringsCollected} / ${telemetry.ringsTotal}`;
-    if (this.hudFps && telemetry.fps) {
-      this.hudFps.textContent = `${telemetry.fps} FPS`;
-    }
+    // Update sleek curved SVG Turbo DRS arc
+    const ratio = Math.max(0, Math.min(1, telemetry.turboEnergy / 100));
+    const dashOffset = TURBO_ARC_LEN * (1 - ratio);
+    this.hudTurboArc.style.strokeDashoffset = dashOffset.toFixed(1);
+    this.hudTurboArc.classList.toggle('boost-glow', telemetry.boostActive);
   }
 
   presentPodiumUI({
@@ -518,15 +482,15 @@ export class UIManager {
     podiumVehicleMode = 'f1'
   }) {
     this.podiumHeadline.textContent = playerWon
-      ? '🏆 ¡VICTORIA EN EL GRAN PREMIO!'
-      : '🏁 FINAL DE CARRERA — 2° LUGAR';
+      ? '🏆 ¡VICTORIA!'
+      : '🏁 2° LUGAR';
 
     const winnerPilot = playerWon ? playerPilot : rivalPilot;
     const winnerTeam = playerWon ? playerTeam : rivalTeam;
     const secondPilot = playerWon ? rivalPilot : playerPilot;
     const secondTeam = playerWon ? rivalTeam : playerTeam;
 
-    this.podiumSubheadline.textContent = `${winnerPilot.name.toUpperCase()} DOMINA CON ${winnerTeam.name.toUpperCase()}`;
+    this.podiumSubheadline.textContent = `${winnerPilot.name.toUpperCase()} • ${winnerTeam.name.toUpperCase()}`;
 
     const winnerTimeStr = formatLapTime(playerWon ? totalTimeSec : Math.max(1, totalTimeSec - Math.abs(gapSec)));
     const gapStr = `+${Math.max(0.1, Math.abs(gapSec)).toFixed(2)}s`;

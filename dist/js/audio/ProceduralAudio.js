@@ -361,4 +361,52 @@ export class ProceduralAudio {
     osc.start(now);
     osc.stop(now + 0.09);
   }
+
+  /**
+   * Subtle crisp tactile click for mobile circular buttons
+   */
+  playTouchTick(type = 'accel') {
+    this.unlock();
+    if (!this.initialized || this.muted) return;
+    const now = this.ctx.currentTime;
+    const baseFreq = type === 'brake' ? 290 : 420;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.035);
+
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.045);
+  }
+
+  /**
+   * Quick clean warp-back chime on exact track/corridor respawn
+   */
+  playRespawnChime() {
+    this.unlock();
+    if (!this.initialized || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    [392, 587.33, 783.99].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      const t0 = now + idx * 0.055;
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.16, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t0);
+      osc.stop(t0 + 0.24);
+    });
+  }
 }
